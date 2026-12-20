@@ -282,30 +282,12 @@
         }
     }
 
-    function init() {
-        if (Lampa.Component.get && Lampa.Component.get(PLUGIN + '_screen')) return;
+    function addMenuItem() {
+        var lists = $('.menu .menu__list');
+        if (!lists.length) return false;
+        if ($('.menu .menu__list .kinovecher-ai-menu').length) return true;
 
-        Lampa.SettingsApi.addComponent({
-            component: PLUGIN,
-            name: 'Киновечер AI',
-            icon: ''
-        });
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN,
-            param: {
-                name: PLUGIN + '_server_url',
-                type: 'input',
-                default: DEFAULT_API
-            },
-            field: {
-                name: 'Адрес сервера',
-                description: 'Локальный адрес компьютера, на котором запущен Kinovecher AI'
-            }
-        });
-
-        Lampa.Component.add(PLUGIN + '_screen', Screen);
-
-        var menu = $('<li class="menu__item selector"><div class="menu__ico"><span>✦</span></div><div class="menu__text">Киновечер AI</div></li>');
+        var menu = $('<li class="menu__item selector kinovecher-ai-menu"><div class="menu__ico"><span>✦</span></div><div class="menu__text">Киновечер AI</div></li>');
         menu.on('hover:enter', function () {
             Lampa.Activity.push({
                 url: '',
@@ -314,7 +296,46 @@
                 page: 1
             });
         });
-        $('.menu .menu__list').eq(0).append(menu);
+        lists.eq(0).append(menu);
+        return true;
+    }
+
+    function init() {
+        if (window[PLUGIN + '_initialized']) return;
+        window[PLUGIN + '_initialized'] = true;
+
+        Lampa.Component.add(PLUGIN + '_screen', Screen);
+
+        if (!addMenuItem()) {
+            var attempts = 0;
+            var retryMenu = function () {
+                attempts++;
+                if (!addMenuItem() && attempts < 20) setTimeout(retryMenu, 500);
+            };
+            setTimeout(retryMenu, 500);
+        }
+
+        try {
+            Lampa.SettingsApi.addComponent({
+                component: PLUGIN,
+                name: 'Киновечер AI',
+                icon: ''
+            });
+            Lampa.SettingsApi.addParam({
+                component: PLUGIN,
+                param: {
+                    name: PLUGIN + '_server_url',
+                    type: 'input',
+                    default: DEFAULT_API
+                },
+                field: {
+                    name: 'Адрес сервера',
+                    description: 'Локальный адрес компьютера, на котором запущен Kinovecher AI'
+                }
+            });
+        } catch (settingsError) {
+            console.log('[Kinovecher AI] Settings registration failed', settingsError);
+        }
     }
 
     if (window.appready) init();
