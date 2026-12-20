@@ -64,8 +64,7 @@
     `);
 
     function apiBase() {
-        var value = Lampa.Storage.field(PLUGIN + '_server_url') || DEFAULT_API;
-        return String(value).replace(/\/+$/, '');
+        return DEFAULT_API;
     }
 
     function Screen() {
