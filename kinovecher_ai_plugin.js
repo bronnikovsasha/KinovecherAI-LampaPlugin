@@ -70,7 +70,7 @@
     function Screen() {
         var html = $(Lampa.Template.get(PLUGIN + '_screen', {}));
         var scroll = new Lampa.Scroll({ mask: true, over: true });
-        var network = new Lampa.Reguest();
+        var pendingRequests = [];
         var mood = 'Хороший фильм на вечер';
         var selectedType = 'both';
         var alive = false;
@@ -111,35 +111,49 @@
         this.stop = function () {
             alive = false;
             generation++;
+            abortRequests();
         };
 
         this.destroy = function () {
             alive = false;
             generation++;
-            network.clear();
+            abortRequests();
             scroll.destroy();
             html.remove();
         };
 
+        function abortRequests() {
+            pendingRequests.forEach(function (request) {
+                if (request && request.readyState !== 4) request.abort();
+            });
+            pendingRequests = [];
+        }
+
         function send(method, path, body, success, error) {
             var requestGeneration = generation;
-            var params = {
+            var request = $.ajax({
+                url: apiBase() + path,
                 type: method,
-                timeout: method === 'POST' ? 60000 : 10000,
+                method: method,
+                data: body ? JSON.stringify(body) : undefined,
+                contentType: 'application/json; charset=utf-8',
                 dataType: 'json',
-                headers: { 'Content-Type': 'application/json' }
-            };
-            network.native(
-                apiBase() + path,
-                function (data) {
-                    if (alive && requestGeneration === generation && success) success(data);
-                },
-                function (xhr) {
-                    if (alive && requestGeneration === generation && error) error(xhr);
-                },
-                body ? JSON.stringify(body) : null,
-                params
-            );
+                timeout: method === 'POST' ? 60000 : 10000,
+                cache: false
+            });
+
+            pendingRequests.push(request);
+            request.done(function (data) {
+                if (alive && requestGeneration === generation && success) success(data);
+            });
+            request.fail(function (xhr) {
+                if (alive && requestGeneration === generation && error) error(xhr);
+            });
+            request.always(function () {
+                pendingRequests = pendingRequests.filter(function (item) {
+                    return item !== request;
+                });
+            });
         }
 
         function errorMessage(xhr) {
