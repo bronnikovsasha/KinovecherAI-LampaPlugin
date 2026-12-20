@@ -146,8 +146,8 @@
             request.done(function (data) {
                 if (alive && requestGeneration === generation && success) success(data);
             });
-            request.fail(function (xhr) {
-                if (alive && requestGeneration === generation && error) error(xhr);
+            request.fail(function (xhr, textStatus, errorThrown) {
+                if (alive && requestGeneration === generation && error) error(xhr, textStatus, errorThrown);
             });
             request.always(function () {
                 pendingRequests = pendingRequests.filter(function (item) {
@@ -156,25 +156,23 @@
             });
         }
 
-        function errorMessage(xhr) {
-            if (!xhr) return 'Проверь адрес сервера и доступность компьютера.';
-            if (xhr.responseText === 'No Native request') {
-                return 'Обнови приложение Lampa: нужен Android HTTP-мост версии 16 или новее.';
-            }
-            var response = xhr.responseJSON || xhr.responseText;
+        function errorMessage(xhr, textStatus, errorThrown) {
+            if (!xhr) return 'Сетевая ошибка: ответ запроса отсутствует.';
+            var status = Number(xhr.status || 0);
+            var response = xhr.responseJSON || xhr.responseText || '';
             if (typeof response === 'string') {
                 var raw = response;
                 try { response = JSON.parse(response); }
-                catch (e) { return raw.slice(0, 220); }
+                catch (e) { response = raw; }
             }
-            if (response && response.detail) return String(response.detail).slice(0, 220);
-            if (response && response.message) return String(response.message).slice(0, 220);
-            if (xhr.message) return String(xhr.message).slice(0, 220);
-            if (xhr.status === 0 || xhr.status === 404) {
-                return 'Проверь адрес сервера, подключение к Wi-Fi и версию приложения Lampa (нужен нативный мост 16+).';
+            if (response && typeof response === 'object') {
+                if (response.detail) return 'Сервер: ' + String(response.detail).slice(0, 180);
+                if (response.message) return 'Сервер: ' + String(response.message).slice(0, 180);
             }
-            if (xhr.status) return 'Ошибка HTTP ' + xhr.status + '.';
-            return 'Проверь адрес сервера, подключение к Wi-Fi и версию приложения Lampa.';
+            if (typeof response === 'string' && response) return 'Ответ сервера: ' + response.slice(0, 180);
+            if (status) return 'HTTP ' + status + (errorThrown ? ': ' + String(errorThrown).slice(0, 100) : '');
+            var reason = errorThrown || textStatus || xhr.statusText || 'неизвестная ошибка';
+            return 'Сетевая ошибка (' + String(reason).slice(0, 140) + ').';
         }
 
         function bind() {
