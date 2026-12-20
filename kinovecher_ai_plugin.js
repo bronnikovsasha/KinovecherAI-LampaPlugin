@@ -209,9 +209,9 @@
                 html.find('.kinovecher-ai__status').text(
                     ok ? 'Соединение с Kinovecher AI установлено.' : 'Сервер ответил, но проверка не пройдена.'
                 );
-            }, function (xhr) {
+            }, function (xhr, textStatus, errorThrown) {
                 html.find('.kinovecher-ai__status').text(
-                    'Не удалось подключиться к серверу. ' + errorMessage(xhr)
+                    'Не удалось подключиться к серверу. ' + errorMessage(xhr, textStatus, errorThrown)
                 );
             });
         }
@@ -232,8 +232,8 @@
                 );
                 items.forEach(renderCard);
                 Lampa.Controller.toggle('content');
-            }, function (xhr) {
-                var message = errorMessage(xhr);
+            }, function (xhr, textStatus, errorThrown) {
+                var message = errorMessage(xhr, textStatus, errorThrown);
                 html.find('.kinovecher-ai__status').text(message);
                 Lampa.Controller.toggle('content');
             });
