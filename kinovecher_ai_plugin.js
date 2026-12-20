@@ -322,3 +322,5 @@
         if (event.type === 'ready') init();
     });
 })();
+
+// Trigger automated syntax validation.
