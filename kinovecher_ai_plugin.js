@@ -315,27 +315,7 @@
             setTimeout(retryMenu, 500);
         }
 
-        try {
-            Lampa.SettingsApi.addComponent({
-                component: PLUGIN,
-                name: 'Киновечер AI',
-                icon: ''
-            });
-            Lampa.SettingsApi.addParam({
-                component: PLUGIN,
-                param: {
-                    name: PLUGIN + '_server_url',
-                    type: 'input',
-                    default: DEFAULT_API
-                },
-                field: {
-                    name: 'Адрес сервера',
-                    description: 'Локальный адрес компьютера, на котором запущен Kinovecher AI'
-                }
-            });
-        } catch (settingsError) {
-            console.log('[Kinovecher AI] Settings registration failed', settingsError);
-        }
+        // Keep the backend URL fixed for now; avoid SettingsApi input binding issues on older Lampa builds.
     }
 
     if (window.appready) init();
