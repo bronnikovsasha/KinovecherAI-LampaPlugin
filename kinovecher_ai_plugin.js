@@ -315,6 +315,19 @@
         if (window[PLUGIN + '_initialized']) return;
         window[PLUGIN + '_initialized'] = true;
 
+        Lampa.SettingsApi.addParam({
+            component: PLUGIN,
+            param: {
+                name: PLUGIN + '_api_key',
+                type: 'input',
+                default: ''
+            },
+            field: {
+                name: 'Ключ доступа к серверу',
+                description: 'Тот же ключ, который будет сохранён в Cloudflare как KINOVECHER_API_KEY'
+            }
+        });
+
         Lampa.Component.add(PLUGIN + '_screen', Screen);
 
         if (!addMenuItem()) {
