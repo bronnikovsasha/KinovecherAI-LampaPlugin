@@ -67,6 +67,10 @@
         return DEFAULT_API;
     }
 
+    function apiKey() {
+        return String(Lampa.Storage.field(PLUGIN + '_api_key') || '').trim();
+    }
+
     function Screen() {
         var html = $(Lampa.Template.get(PLUGIN + '_screen', {}));
         var scroll = new Lampa.Scroll({ mask: true, over: true });
@@ -139,6 +143,7 @@
                 contentType: 'application/json; charset=utf-8',
                 dataType: 'json',
                 timeout: method === 'POST' ? 60000 : 10000,
+                headers: { 'X-API-Key': apiKey() },
                 cache: false
             });
 
