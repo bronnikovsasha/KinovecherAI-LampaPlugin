@@ -5,7 +5,7 @@
     if (window[PLUGIN + '_loaded']) return;
     window[PLUGIN + '_loaded'] = true;
 
-    var DEFAULT_API = 'http://192.168.1.126:8000';
+    var DEFAULT_API = 'https://kinovecherai.bronnikovsasha.workers.dev';
     var POSTER = 'https://image.tmdb.org/t/p/w500';
 
     Lampa.Template.add(PLUGIN + '_screen', `
