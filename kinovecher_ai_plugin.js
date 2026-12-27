@@ -67,8 +67,50 @@
         return DEFAULT_API;
     }
 
-    function apiKey() {
-        return String(Lampa.Storage.field(PLUGIN + '_api_key') || '').trim();
+    var deviceTokenCache = '';
+    var registrationPromise = null;
+
+    function deviceToken() {
+        if (deviceTokenCache) return deviceTokenCache;
+        deviceTokenCache = String(Lampa.Storage.field(PLUGIN + '_device_token') || '').trim();
+        return deviceTokenCache;
+    }
+
+    function registerDevice(done, fail) {
+        if (deviceToken()) {
+            done(deviceToken());
+            return;
+        }
+        if (registrationPromise) {
+            registrationPromise.done(done).fail(fail);
+            return;
+        }
+
+        registrationPromise = $.ajax({
+            url: apiBase() + '/api/devices/register',
+            type: 'POST',
+            method: 'POST',
+            contentType: 'application/json; charset=utf-8',
+            dataType: 'json',
+            timeout: 15000,
+            cache: false
+        });
+        registrationPromise.done(function (data) {
+            var token = data && String(data.device_token || '').trim();
+            if (!token) {
+                if (fail) fail(null, 'parsererror', 'Registration response has no device token');
+                return;
+            }
+            deviceTokenCache = token;
+            Lampa.Storage.set(PLUGIN + '_device_token', token);
+            done(token);
+        });
+        registrationPromise.fail(function (xhr, textStatus, errorThrown) {
+            if (fail) fail(xhr, textStatus, errorThrown);
+        });
+        registrationPromise.always(function () {
+            registrationPromise = null;
+        });
     }
 
     function Screen() {
@@ -135,30 +177,45 @@
 
         function send(method, path, body, success, error) {
             var requestGeneration = generation;
-            var request = $.ajax({
-                url: apiBase() + path,
-                type: method,
-                method: method,
-                data: body ? JSON.stringify(body) : undefined,
-                contentType: 'application/json; charset=utf-8',
-                dataType: 'json',
-                timeout: method === 'POST' ? 60000 : 10000,
-                headers: { 'X-API-Key': apiKey() },
-                cache: false
-            });
 
-            pendingRequests.push(request);
-            request.done(function (data) {
-                if (alive && requestGeneration === generation && success) success(data);
-            });
-            request.fail(function (xhr, textStatus, errorThrown) {
-                if (alive && requestGeneration === generation && error) error(xhr, textStatus, errorThrown);
-            });
-            request.always(function () {
-                pendingRequests = pendingRequests.filter(function (item) {
-                    return item !== request;
+            function perform(token) {
+                var headers = {};
+                if (token) headers.Authorization = 'Bearer ' + token;
+                var request = $.ajax({
+                    url: apiBase() + path,
+                    type: method,
+                    method: method,
+                    data: body ? JSON.stringify(body) : undefined,
+                    contentType: 'application/json; charset=utf-8',
+                    dataType: 'json',
+                    timeout: method === 'POST' ? 60000 : 10000,
+                    headers: headers,
+                    cache: false
                 });
-            });
+
+                pendingRequests.push(request);
+                request.done(function (data) {
+                    if (alive && requestGeneration === generation && success) success(data);
+                });
+                request.fail(function (xhr, textStatus, errorThrown) {
+                    if (alive && requestGeneration === generation && error) error(xhr, textStatus, errorThrown);
+                });
+                request.always(function () {
+                    pendingRequests = pendingRequests.filter(function (item) {
+                        return item !== request;
+                    });
+                });
+            }
+
+            if (path === '/health' || path === '/api/devices/register') {
+                perform('');
+            } else {
+                registerDevice(function (token) {
+                    if (alive && requestGeneration === generation) perform(token);
+                }, function (xhr, textStatus, errorThrown) {
+                    if (alive && requestGeneration === generation && error) error(xhr, textStatus, errorThrown);
+                });
+            }
         }
 
         function errorMessage(xhr, textStatus, errorThrown) {
@@ -207,10 +264,10 @@
 
         function checkBackend() {
             html.find('.kinovecher-ai__status').text('Проверяем соединение…');
-            send('GET', '/health', null, function (data) {
+            send('GET', '/api/devices/me', null, function (data) {
                 var ok = data && data.ok === true;
                 html.find('.kinovecher-ai__status').text(
-                    ok ? 'Соединение с Kinovecher AI установлено.' : 'Сервер ответил, но проверка не пройдена.'
+                    ok ? 'Соединение установлено. Этот телевизор использует отдельный профиль.' : 'Сервер ответил, но проверка не пройдена.'
                 );
             }, function (xhr, textStatus, errorThrown) {
                 html.find('.kinovecher-ai__status').text(
@@ -320,19 +377,6 @@
         if (window[PLUGIN + '_initialized']) return;
         window[PLUGIN + '_initialized'] = true;
 
-        Lampa.SettingsApi.addParam({
-            component: PLUGIN,
-            param: {
-                name: PLUGIN + '_api_key',
-                type: 'input',
-                default: ''
-            },
-            field: {
-                name: 'Ключ доступа к серверу',
-                description: 'Тот же ключ, который будет сохранён в Cloudflare как KINOVECHER_API_KEY'
-            }
-        });
-
         Lampa.Component.add(PLUGIN + '_screen', Screen);
 
         if (!addMenuItem()) {
@@ -344,7 +388,7 @@
             setTimeout(retryMenu, 500);
         }
 
-        // Keep the backend URL fixed for now; avoid SettingsApi input binding issues on older Lampa builds.
+        // Backend address and device registration are automatic; no remote-control text entry is required.
     }
 
     if (window.appready) init();
