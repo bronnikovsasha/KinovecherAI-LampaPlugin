@@ -82,7 +82,9 @@
             return;
         }
         if (registrationPromise) {
-            registrationPromise.done(done).fail(fail);
+            registrationPromise.done(function () {
+                if (done) done(deviceToken());
+            }).fail(fail);
             return;
         }
 
